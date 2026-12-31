@@ -175,8 +175,8 @@ struct SmallWidgetView: View {
                     // Reserve the reference's line before the verse picks its size.
                     .layoutPriority(1)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         // Long verses need the room: cap the system margins at 11pt. StandBy's are already smaller.
         .padding(.horizontal, min(0, 11 - margins.leading))
         .padding(.vertical, min(0, 11 - margins.top))
