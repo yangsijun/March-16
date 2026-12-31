@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import WidgetKit
 import SwiftData
 import UserNotifications
 
@@ -63,6 +64,9 @@ struct March16App: App {
             }
         }
         await repository.prefetchVerses(for: dates, versionCode: versionCode)
+
+        // The widget only reads this cache, so refresh it once the verses are saved.
+        WidgetCenter.shared.reloadTimelines(ofKind: "March16Widget")
 
         print("[March16] CloudKit prefetch completed")
     }

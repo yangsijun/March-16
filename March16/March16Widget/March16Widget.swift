@@ -29,14 +29,20 @@ struct DailyVerseProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DailyVerseEntry>) -> Void) {
         let currentDate = Date()
-        let verse = fetchTodayVerse()
-        let entry = DailyVerseEntry(date: currentDate, verse: verse)
-
-        // Update at midnight
         let calendar = Calendar.current
-        let tomorrow = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: currentDate)!)
+        let today = calendar.startOfDay(for: currentDate)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        var entries = [DailyVerseEntry(date: currentDate, verse: fetchTodayVerse())]
 
-        let timeline = Timeline(entries: [entry], policy: .after(tomorrow))
+        // The system may reload well after midnight, so queue the days the app has already
+        // cached. Otherwise yesterday's verse could stay on screen overnight in StandBy.
+        for offset in 1...7 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
+                  let verse = WidgetDataManager.shared.fetchDailyVerse(date: day) else { break }
+            entries.append(DailyVerseEntry(date: day, verse: verse))
+        }
+
+        let timeline = Timeline(entries: entries, policy: .after(tomorrow))
         completion(timeline)
     }
 
@@ -67,6 +73,7 @@ struct March16Widget: Widget {
 
 struct March16WidgetEntryView: View {
     @Environment(\.widgetFamily) var family
+    @Environment(\.showsWidgetContainerBackground) var showsBackground
     var entry: DailyVerseEntry
 
     var body: some View {
@@ -97,7 +104,13 @@ struct March16WidgetEntryView: View {
     @ViewBuilder
     private func homeWidget<Content: View>(_ content: Content) -> some View {
         let appearanceMode = WidgetAppearanceMode.current
-        if appearanceMode.isSystemMode {
+        if !showsBackground {
+            // StandBy, CarPlay and tinted Home Screens drop the background. StandBy draws on
+            // black, so light mode text would vanish.
+            content
+                .environment(\.colorScheme, .dark)
+                .containerBackground(WidgetColor.background, for: .widget)
+        } else if appearanceMode.isSystemMode {
             content
                 .containerBackground(WidgetColor.background, for: .widget)
         } else {
@@ -114,6 +127,7 @@ struct March16WidgetEntryView: View {
 // MARK: - Small Widget (2x2)
 
 struct SmallWidgetView: View {
+    @Environment(\.widgetContentMargins) private var margins
     var entry: DailyVerseEntry
 
     var monthString: String {
@@ -131,31 +145,42 @@ struct SmallWidgetView: View {
     }
 
     var body: some View {
-        VStack(spacing: 4) {
-            Spacer()
-
-            // Date
-            VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(monthString)
                     .widgetFont(.smallDateMonth)
-                    .frame(height: 14)
                 Text(dayString)
                     .widgetFont(.smallDateDay)
-                    .frame(height: 48)
             }
             .foregroundStyle(WidgetColor.primary)
 
-            Spacer()
+            // Verses run from about 20 to 250 characters, so use the largest size that fits,
+            // capped near the medium widget's text size.
+            ViewThatFits(in: .vertical) {
+                ForEach([14, 13, 12, 11, 10], id: \.self) { size in
+                    verseText(size: size)
+                }
+                // Only the longest verses on the smallest iPhones shrink this far.
+                verseText(size: 10)
+                    .minimumScaleFactor(0.65)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-            // Verse Reference
             Text(entry.verse.referenceString)
                 .widgetFont(.smallVerseReference)
                 .foregroundStyle(WidgetColor.tertiary)
-
-            Spacer()
-                .frame(height: 8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Long verses need the room: cap the system margins at 11pt. StandBy's are already smaller.
+        .padding(.horizontal, min(0, 11 - margins.leading))
+        .padding(.vertical, min(0, 11 - margins.top))
+    }
+
+    private func verseText(size: CGFloat) -> some View {
+        Text(entry.verse.content)
+            .widgetFont(.smallVerseContent(size: size))
+            .foregroundStyle(WidgetColor.primary)
     }
 }
 
@@ -391,6 +416,7 @@ enum WidgetFont {
     // Small Widget
     case smallDateMonth
     case smallDateDay
+    case smallVerseContent(size: CGFloat)
     case smallVerseReference
 
     // Medium Widget
@@ -421,9 +447,13 @@ enum WidgetFont {
         switch self {
         // Small Widget
         case .smallDateMonth:
-            return .system(size: 14, weight: .bold, design: .serif)
+            return .system(size: 12, weight: .bold, design: .serif)
         case .smallDateDay:
-            return .system(size: 48, weight: .black, design: .serif)
+            return .system(size: 20, weight: .black, design: .serif)
+        case .smallVerseContent(let size):
+            return isKorean
+                ? .custom("KoPubBatangPM", fixedSize: size)
+                : .system(size: size, weight: .regular, design: .serif)
         case .smallVerseReference:
             return .system(size: 11, weight: .regular)
 
@@ -491,16 +521,20 @@ extension WidgetDailyVerse {
             .sample("로마서", 8, 28, "우리가 알거니와 하나님을 사랑하는 자 곧 그의 뜻대로 부르심을 입은 자들에게는 모든 것이 합력하여 선을 이루느니라 하나님이 미리 아신 자들을 또한 그 아들의 형상을 본받게 하기 위하여 미리 정하셨으니 이는 그로 많은 형제 중에서 맏아들이 되게 하려 하심이니라"),
             // English long — verifies serif Latin wrapping
             .sample("John", 3, 16, "For God so loved the world, that he gave his only born Son, that whoever believes in him should not perish, but have eternal life."),
+            // ~250 chars, about the longest English verse
+            .sample("Ephesians", 1, 4, "even as he chose us in him before the foundation of the world, that we would be holy and without defect before him in love, having predestined us for adoption as children through Jesus Christ to himself, according to the good pleasure of his desire,", end: 5),
         ]
     }
 }
 
 // MARK: - Preview
 
-#Preview(as: .systemSmall) {
+#Preview("Small · lengths", as: .systemSmall) {
     March16Widget()
 } timeline: {
-    DailyVerseEntry(date: Date(), verse: .placeholder)
+    for sample in WidgetDailyVerse.lengthSamples {
+        DailyVerseEntry(date: Date(), verse: sample)
+    }
 }
 
 #Preview("Medium · lengths", as: .systemMedium) {

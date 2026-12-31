@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import WidgetKit
 
 /// View-facing store that exposes *synchronous* verse access backed by the
 /// CloudKit repository cache.
@@ -66,6 +67,10 @@ final class VerseStore {
 
         Task { @MainActor in
             _ = try? await repository.fetchDailyVerseAsync(month: month, day: day, versionCode: versionCode)
+            // After a version change the widget reloads before this verse is cached.
+            if calendar.isDateInToday(date) {
+                WidgetCenter.shared.reloadTimelines(ofKind: "March16Widget")
+            }
             // Re-read the cache on the next render; on success this yields the
             // real verse, on failure `requestedKeys` prevents a reload loop.
             revision &+= 1
