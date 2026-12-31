@@ -154,23 +154,28 @@ struct SmallWidgetView: View {
             }
             .foregroundStyle(WidgetColor.primary)
 
-            // Verses run from about 20 to 250 characters, so use the largest size that fits,
-            // capped at 12pt so short verses stay quiet next to the date.
-            ViewThatFits(in: .vertical) {
-                ForEach([12, 11, 10], id: \.self) { size in
-                    verseText(size: size)
+            // The reference sits right under the verse, as in the larger widgets.
+            VStack(alignment: .leading, spacing: 6) {
+                // Verses run from about 20 to 250 characters, so use the largest size that fits,
+                // capped at 12pt so short verses stay quiet next to the date.
+                ViewThatFits(in: .vertical) {
+                    ForEach([12, 11, 10], id: \.self) { size in
+                        verseText(size: size)
+                    }
+                    // Only the longest verses on the smallest iPhones shrink this far.
+                    verseText(size: 10)
+                        .minimumScaleFactor(0.65)
                 }
-                // Only the longest verses on the smallest iPhones shrink this far.
-                verseText(size: 10)
-                    .minimumScaleFactor(0.65)
+
+                Text(entry.verse.referenceString)
+                    .widgetFont(.smallVerseReference)
+                    .foregroundStyle(WidgetColor.tertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    // Reserve the reference's line before the verse picks its size.
+                    .layoutPriority(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-            Text(entry.verse.referenceString)
-                .widgetFont(.smallVerseReference)
-                .foregroundStyle(WidgetColor.tertiary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
         }
         // Long verses need the room: cap the system margins at 11pt. StandBy's are already smaller.
         .padding(.horizontal, min(0, 11 - margins.leading))
