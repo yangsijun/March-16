@@ -8,6 +8,9 @@
 import SwiftUI
 
 struct BottomBar: View {
+    @Environment(\.sideBarEdge) private var sideBarEdge
+    @Environment(\.fitsCalendarPane) private var fitsCalendarPane
+    @AppStorage("isCalendarPaneVisible") private var isCalendarPaneVisible: Bool = true
     @Binding var isCalendarPresented: Bool
     var isBookmarked: Bool
     @Binding var isShareSheetPresented: Bool
@@ -19,53 +22,85 @@ struct BottomBar: View {
     var onTodayTapped: () -> Void
 
     var body: some View {
-        VStack {
-            Spacer()
-            HStack(spacing: 12) {
-                BottomBarButton {
-                    withAnimation {
-                        calendarDate = Date()
-                        selectedDate = Date()
-                        isCalendarPresented = true
-                    }
-                } label: {
-                    Label("Calendar", systemImage: "calendar")
+        if let sideBarEdge {
+            // Sits in the column iPhone Duo reserves beside the content.
+            GeometryReader { proxy in
+                let insets = proxy.safeAreaInsets
+                VStack(spacing: 8) {
+                    Spacer()
+                    navigationButtons
+                    actionButtons
                 }
-
-                if !isToday {
-                    BottomBarButton {
-                        withAnimation {
-                            onTodayTapped()
-                        }
-                    } label: {
-                        Label("Today", systemImage: "arrow.uturn.backward")
-                    }
-                }
-
+                .frame(width: sideBarEdge == .leading ? insets.leading : insets.trailing)
+                .frame(maxWidth: .infinity, alignment: sideBarEdge == .leading ? .leading : .trailing)
+                .padding(.bottom, 16)
+                .ignoresSafeArea(edges: .horizontal)
+            }
+        } else {
+            VStack {
                 Spacer()
+                HStack(spacing: 12) {
+                    navigationButtons
+                    Spacer()
+                    actionButtons
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+            }
+        }
+    }
 
-                BottomBarButton {
-                    withAnimation {
-                        onBookmarkTapped()
-                    }
-                } label: {
-                    Label("Bookmark", systemImage: isBookmarked ? "bookmark.fill" : "bookmark")
+    @ViewBuilder
+    private var navigationButtons: some View {
+        BottomBarButton {
+            if fitsCalendarPane {
+                if !isCalendarPaneVisible {
+                    calendarDate = selectedDate ?? Date()
                 }
-                BottomBarButton {
-                    withAnimation {
-                        isShareSheetPresented = true
-                    }
-                } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-                BottomBarButton {
-                    isSettingsPresented = true
-                } label: {
-                    Label("Settings", systemImage: "gearshape")
+                isCalendarPaneVisible.toggle()
+            } else {
+                withAnimation {
+                    calendarDate = Date()
+                    selectedDate = Date()
+                    isCalendarPresented = true
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
+        } label: {
+            Label("Calendar", systemImage: "calendar")
+        }
+        .accessibilityAddTraits(fitsCalendarPane && isCalendarPaneVisible ? .isSelected : [])
+
+        if !isToday {
+            BottomBarButton {
+                withAnimation {
+                    onTodayTapped()
+                }
+            } label: {
+                Label("Today", systemImage: "arrow.uturn.backward")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var actionButtons: some View {
+        BottomBarButton {
+            withAnimation {
+                onBookmarkTapped()
+            }
+        } label: {
+            Label("Bookmark", systemImage: isBookmarked ? "bookmark.fill" : "bookmark")
+        }
+        BottomBarButton {
+            withAnimation {
+                isShareSheetPresented = true
+            }
+        } label: {
+            Label("Share", systemImage: "square.and.arrow.up")
+        }
+        BottomBarButton {
+            isSettingsPresented = true
+        } label: {
+            Label("Settings", systemImage: "gearshape")
         }
     }
 }

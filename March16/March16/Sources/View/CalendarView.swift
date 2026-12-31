@@ -18,6 +18,8 @@ struct CalendarView: View {
     @Binding var isPresented: Bool
     @Binding var date: Date
     @Binding var selectedDate: Date?
+    /// Shown beside the verse, so it needs neither a dismiss button nor its own verse.
+    var isPane: Bool = false
 
     @State private var isShareSheetPresented: Bool = false
 
@@ -53,33 +55,37 @@ struct CalendarView: View {
                                 }
                         )
                     CalendarBottomBar(date: $date)
-                    MiniVerseView(dailyVerse: selectedDailyVerse)
-                        .contextMenu {
-                            Button {
-                                toggleBookmark()
-                            } label: {
-                                Label(
-                                    isBookmarked ? String(localized: "Remove Bookmark") : String(localized: "Add Bookmark"),
-                                    systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
-                                )
+                    if !isPane {
+                        MiniVerseView(dailyVerse: selectedDailyVerse)
+                            .contextMenu {
+                                Button {
+                                    toggleBookmark()
+                                } label: {
+                                    Label(
+                                        isBookmarked ? String(localized: "Remove Bookmark") : String(localized: "Add Bookmark"),
+                                        systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
+                                    )
+                                }
+                                Divider()
+                                Button {
+                                    isShareSheetPresented = true
+                                } label: {
+                                    Label(String(localized: "Share"), systemImage: "square.and.arrow.up")
+                                }
+                                Button {
+                                    UIPasteboard.general.string = "[\(selectedDailyVerse.referenceString)] \(selectedDailyVerse.content)"
+                                } label: {
+                                    Label(String(localized: "Copy"), systemImage: "doc.on.doc")
+                                }
                             }
-                            Divider()
-                            Button {
-                                isShareSheetPresented = true
-                            } label: {
-                                Label(String(localized: "Share"), systemImage: "square.and.arrow.up")
-                            }
-                            Button {
-                                UIPasteboard.general.string = "[\(selectedDailyVerse.referenceString)] \(selectedDailyVerse.content)"
-                            } label: {
-                                Label(String(localized: "Copy"), systemImage: "doc.on.doc")
-                            }
-                        }
+                    }
                 }
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
-            CalendarTopBar(isCalendarPresented: $isPresented)
+            if !isPane {
+                CalendarTopBar(isCalendarPresented: $isPresented)
+            }
         }
         .background(AppColor.background)
         .sheet(isPresented: $isShareSheetPresented) {
