@@ -155,9 +155,9 @@ struct SmallWidgetView: View {
             .foregroundStyle(WidgetColor.primary)
 
             // Verses run from about 20 to 250 characters, so use the largest size that fits,
-            // capped near the medium widget's text size.
+            // capped at 12pt so short verses stay quiet next to the date.
             ViewThatFits(in: .vertical) {
-                ForEach([14, 13, 12, 11, 10], id: \.self) { size in
+                ForEach([12, 11, 10], id: \.self) { size in
                     verseText(size: size)
                 }
                 // Only the longest verses on the smallest iPhones shrink this far.
